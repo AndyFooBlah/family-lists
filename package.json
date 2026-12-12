@@ -1,0 +1,11 @@
+{
+  "name": "family-lists",
+  "private": true,
+  "scripts": {
+    "test": "cd functions && node --test test/core.test.js",
+    "test:emulators": "JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@21} PATH=${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}/bin:$PATH firebase emulators:exec --project demo-family-lists --only firestore,auth 'cd functions && node --test test/*.test.js'",
+    "emulators": "JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@21} PATH=${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}/bin:$PATH CAPTURE_DISABLED=1 firebase emulators:start --project demo-family-lists --only firestore,auth,functions",
+    "build": "cd web && npm run build",
+    "deploy": "./tools/deploy.sh"
+  }
+}

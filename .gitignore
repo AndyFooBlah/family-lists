@@ -1,0 +1,9 @@
+node_modules/
+web/dist/
+.firebase/
+*.log
+.env*
+.secrets/
+.firebaserc
+firestore-debug.log
+.claude/

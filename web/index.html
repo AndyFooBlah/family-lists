@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lists</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#15171a" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Lists">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no, date=no, address=no">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <div id="app" class="loading">
+    <!-- Gate: shown until this device has redeemed an invite code. -->
+    <section id="gate" hidden>
+      <img src="/favicon.svg" alt="" width="72" height="72">
+      <h1>Lists</h1>
+      <p id="gate-install" class="hint" hidden>
+        First put this on your Home Screen: tap <b>Share</b>, then <b>Add to Home Screen</b>.
+        Open it from the new icon. If it asks for a code, enter the one below.
+      </p>
+      <p id="gate-code-show" class="code-show" hidden></p>
+      <form id="gate-form" autocomplete="off">
+        <label for="gate-code">Invite code</label>
+        <input id="gate-code" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false"
+               placeholder="XXXX-XXXX-XXXX" maxlength="20" enterkeyhint="go">
+        <button type="submit" class="primary">Join</button>
+        <p id="gate-error" class="error" role="alert"></p>
+      </form>
+    </section>
+
+    <main id="main" hidden>
+      <p id="install-tip" class="hint tip" hidden>For one-tap access, tap <b>Share</b>, then <b>Add to Home Screen</b>. The icon signs itself in.</p>
+      <header>
+        <form id="add-form" autocomplete="off">
+          <input id="add-input" type="text" enterkeyhint="done" autocapitalize="sentences" autocorrect="on"
+                 maxlength="2000" aria-label="Add an item" placeholder="Type, or hold the mic and say it…">
+          <button type="button" id="mic" class="icon" aria-label="Add by voice">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-2.6a6 6 0 0 0 5-5.9Z"/></svg>
+          </button>
+          <button type="submit" id="add-btn" class="icon accent" aria-label="Add">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </form>
+        <div id="suggest" hidden></div>
+        <div id="usual" hidden></div>
+        <div id="status" hidden></div>
+        <div id="rec-bar" hidden role="status" aria-live="polite"></div>
+      </header>
+
+      <div id="scroll">
+        <ul id="open-list" class="rows"></ul>
+        <p id="empty" class="empty" hidden></p>
+        <h2 id="done-head" hidden></h2>
+        <ul id="done-list" class="rows done"></ul>
+      </div>
+
+      <nav id="tabs">
+        <button type="button" data-list="shopping" class="on"><span class="tab-name">Shopping</span><span class="count" id="count-shopping"></span></button>
+        <button type="button" data-list="todo"><span class="tab-name">To do</span><span class="count" id="count-todo"></span></button>
+      </nav>
+    </main>
+
+    <div id="backdrop" hidden></div>
+    <section id="sheet" hidden role="dialog" aria-modal="true"></section>
+    <div id="toast" hidden role="status"></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

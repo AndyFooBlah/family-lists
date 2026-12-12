@@ -1,0 +1,65 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // A device is "family" once the server has accepted its invite code and
+    // set the claim (functions/lib/api.js, POST /redeem).
+    function member() {
+      return request.auth != null && request.auth.token.fam == true;
+    }
+
+    function validItem() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['list', 'title', 'key', 'note', 'due', 'who', 'vendor', 'done', 'doneAt', 'doneBy',
+                               'addedAt', 'addedBy', 'source', 'count', 'updatedAt',
+                               'editedBy', 'editedSource'])
+        && d.keys().hasAll(['list', 'title', 'done'])
+        && d.list in ['shopping', 'todo']
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && (!('key' in d) || (d.key is string && d.key.size() <= 120))
+        && (!('note' in d) || (d.note is string && d.note.size() <= 500))
+        && (!('due' in d) || (d.due is string && (d.due == '' || d.due.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))))
+        && (!('who' in d) || (d.who is string && d.who.size() <= 40))
+        && (!('vendor' in d) || (d.vendor is string && (d.vendor == '' || d.vendor.matches('^v-[a-z0-9]{1,16}$'))))
+        && d.done is bool
+        && (!('doneBy' in d) || (d.doneBy is string && d.doneBy.size() <= 40))
+        && (!('addedBy' in d) || (d.addedBy is string && d.addedBy.size() <= 40))
+        && (!('source' in d) || (d.source is string && d.source.size() <= 60))
+        && (!('editedBy' in d) || (d.editedBy is string && d.editedBy.size() <= 40))
+        && (!('editedSource' in d) || (d.editedSource is string && d.editedSource.size() <= 60))
+        && (!('count' in d) || (d.count is int && d.count >= 0 && d.count <= 1000000))
+        && (!('doneAt' in d) || (d.doneAt is int && d.doneAt >= 0 && d.doneAt < 4102444800000))
+        && (!('addedAt' in d) || (d.addedAt is int && d.addedAt >= 0 && d.addedAt < 4102444800000))
+        && (!('updatedAt' in d) || (d.updatedAt is int && d.updatedAt >= 0 && d.updatedAt < 4102444800000));
+    }
+
+    match /items/{id} {
+      allow read, delete: if member();
+      allow create: if member() && validItem();
+      // An item never changes list in place: its id is derived from the list.
+      allow update: if member() && validItem() && request.resource.data.list == resource.data.list;
+    }
+
+    // Vendors an item's "where" links to: a name, a location, and the kinds of
+    // business the family uses it for ("dry cleaner").
+    match /vendors/{id} {
+      function validVendor() {
+        let v = request.resource.data;
+        return id.matches('^v-[a-z0-9]{1,16}$')
+          && v.keys().hasOnly(['name', 'location', 'kinds', 'updatedAt', 'updatedBy'])
+          && v.name is string && v.name.size() > 0 && v.name.size() <= 80
+          && (!('location' in v) || (v.location is string && v.location.size() <= 200))
+          && (!('kinds' in v) || (v.kinds is list && v.kinds.size() <= 10))
+          && (!('updatedAt' in v) || v.updatedAt is int)
+          && (!('updatedBy' in v) || (v.updatedBy is string && v.updatedBy.size() <= 40));
+      }
+      allow read, delete: if member();
+      allow create, update: if member() && validVendor();
+    }
+
+    // invites, tokens and anything else: server only.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
