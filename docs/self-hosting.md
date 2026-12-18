@@ -89,7 +89,9 @@ database turn away anyone without an invite or a key. The first deploy takes sev
 Google builds the API. If the deploy asks whether to set up a cleanup policy for container images,
 answer yes; otherwise old builds accumulate and are billed for storage.
 
-Your app is now at `https://<project-id>.web.app`.
+Your app is now at `https://<project-id>.web.app`. To serve it from your own domain as well, add the domain in the
+Firebase console (Hosting) and add `https://<your-domain>/*` to the browser key's allowed referrers
+(Google Cloud console, APIs and services, Credentials); otherwise sign-in fails there.
 
 ## 5. Invite your family
 

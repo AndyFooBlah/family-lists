@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
-import { makeApi, sha256, CAPTURE_PER_DAY } from '../lib/api.js';
+import { makeApi, sha256, CAPTURE_PER_DAY, ADDS_PER_DAY } from '../lib/api.js';
 import { itemId, vendorId } from '../lib/core.js';
 
 const PROJECT = 'demo-family-lists';
@@ -214,6 +214,11 @@ test('capture is capped per caller per day', { skip }, async () => {
   assert.equal((await call('POST', '/capture', bot, { text: 'milk' })).status, 429);
   const other = await agentToken('other', 'add', ['shopping']);
   assert.equal((await call('POST', '/capture', other, { text: 'milk' })).status, 200, 'the cap is per caller');
+  // Typed adds from an agent key are capped too; a member's phone is not.
+  await db.collection('usage').doc(`${sha256('agent:loop').slice(0, 16)}-${day}`).set({ adds: ADDS_PER_DAY - 1 }, { merge: true });
+  assert.equal((await call('POST', '/items', bot, { list: 'shopping', title: 'Eggs' })).status, 200);
+  assert.equal((await call('POST', '/items', bot, { list: 'shopping', title: 'Flour' })).status, 429);
+  assert.equal((await db.collection('usage').doc(`${sha256('agent:loop').slice(0, 16)}-${day}`).get()).data().captures, CAPTURE_PER_DAY, 'both counters live in one record');
 });
 
 test('who and where: vendor links, family names, scopes and rules', { skip }, async () => {
@@ -298,7 +303,15 @@ test("a person's key (a Shortcut): speaker, attribution, new vendors and the sum
     const out = await call('POST', '/capture', token, { text: 'buy a tote from Big Box Tools and pick up my prescription Monday', commit: true });
     assert.equal(out.status, 200);
     assert.equal(lastCapture[4].speaker, 'Sam');
-    const [tote, rx] = out.body.items;
+    // The reply carries only the notification line and a count, never item data.
+    assert.deepEqual(Object.keys(out.body).sort(), ['added', 'committed', 'message']);
+    assert.equal(out.body.added, 2);
+    const fetch = async (list, title) => {
+      const reader = await agentToken('peek9', 'read', ['shopping', 'todo']);
+      return (await call('GET', '/items', reader, undefined, { list, status: 'all' })).body.items.find((i) => i.title === title);
+    };
+    const tote = await fetch('shopping', 'Tote');
+    const rx = await fetch('todo', 'Pick up prescription');
     // A named store not on file becomes a vendor, the usual one for its kind if there is none.
     assert.equal(tote.where.name, 'Big Box Tools');
     const v = (await db.collection('vendors').doc(vendorId('Big Box Tools')).get()).data();
@@ -309,7 +322,27 @@ test("a person's key (a Shortcut): speaker, attribution, new vendors and the sum
     assert.equal(tote.source, 'shortcut');
     assert.equal(rx.who, 'Sam');
     assert.equal(rx.where, null);
-    assert.match(out.body.message, /^Added 2: Tote at Big Box Tools → Shopping; Pick up prescription \(Sam\), \w{3}, Dec 14 → To do\. Which pharmacy\? Set it in the app\.$/);
+    assert.match(out.body.message, /^Added 2: Tote at Big Box Tools → Shopping; Pick up prescription, \w{3}, Dec 14 → To do\. Which pharmacy\? Set it in the app\.$/);
+
+    // Dictating the title of an open item reveals nothing stored on it: not its note, date,
+    // person or place, nor a vendor's location.
+    await db.collection('vendors').doc(vendorId('Elm Street Cleaners')).set({ name: 'Elm Street Cleaners', location: '12 Elm St', kinds: ['dry cleaner'], updatedAt: 5 });
+    const writer = await agentToken('desk9', 'write', ['shopping', 'todo']);
+    await call('POST', '/items', writer, { list: 'todo', title: 'Renew passport', note: 'PRIVATE NOTE', due: '2026-12-20', who: 'Alex', vendor: vendorId('Elm Street Cleaners') });
+    proposals.items = [{ list: 'todo', title: 'Renew passport', note: '', due: '', who: '', vendor: '', vendor_name: '', place_kind: '', place_from: '' }];
+    const probe = await call('POST', '/capture', token, { text: 'renew passport', commit: true });
+    assert.equal(probe.status, 200);
+    assert.equal(probe.body.message, 'Renew passport → To do');
+    assert.doesNotMatch(JSON.stringify(probe.body), /PRIVATE|12 Elm|Alex|Elm Street|2026-12-20/);
+    // Without commit, a person's key sees only list, title and date of what it just said.
+    proposals.items = [{ list: 'todo', title: 'Pick up blazer', note: 'n', due: '', who: '', vendor: vendorId('Elm Street Cleaners'), vendor_name: 'Elm Street Cleaners', place_kind: 'dry cleaner', place_from: 'usual' }];
+    const preview = await call('POST', '/capture', token, { text: 'pick up the blazer' });
+    assert.deepEqual(preview.body, { committed: false, items: [{ list: 'todo', title: 'Pick up blazer', due: '' }] });
+    // Rules bound how many kinds a vendor has, not what they are: the API passes on short strings only.
+    await db.collection('vendors').doc('odd-kinds').set({ name: 'Odd Kinds', location: '', kinds: ['x'.repeat(5000), { a: 1 }, 'vet'], updatedAt: 1 });
+    const vs = (await call('GET', '/vendors', writer)).body.vendors.find((v) => v.id === 'odd-kinds');
+    assert.deepEqual(vs.usual_for, ['x'.repeat(40), 'vet']);
+    await db.collection('vendors').doc('odd-kinds').delete();
     // A key with no person stays an agent with no speaker.
     const agent = await agentToken('mailbot9', 'add', ['shopping', 'todo']);
     await call('POST', '/capture', agent, { text: 'x' });

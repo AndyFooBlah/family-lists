@@ -25,7 +25,7 @@ check() { if [ "$2" = "$3" ]; then echo "ok   $1 ($2)"; else echo "FAIL $1: got 
 check "app shell"                 "$(code "$SITE/")" 200
 check "icon"                      "$(code "$SITE/apple-touch-icon.png")" 200
 check "api without a token"       "$(code "$SITE/api/v1/items")" 401
-check "api with a made-up token"  "$(code -H 'Authorization: Bearer fl_r_made-up' "$SITE/api/v1/items")" 401
+check "api with a made-up token"  "$(code -H 'Authorization: Bearer fl_r_made-up' "$SITE/api/v1/items")" 401  # gitleaks:allow (made-up token)
 check "database without sign-in"  "$(code "https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/items")" 403
 check "tokens without sign-in"    "$(code "https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/tokens")" 403
 echo "Deployed and checked: $SITE"

@@ -23,7 +23,9 @@ A **person's key** is made with `--for <invite name>`, for the iPhone Shortcut o
 phone. It acts as that person: items it adds read as theirs with source `shortcut` (not `agent:`),
 and "I" in what they say means them. It can only call `POST /capture`: every other route answers
 403, so a copied key reads nothing and cannot add chosen text without going through the model and
-the daily cap. `--for` requires `--scope add`. Revoking the person's invite revokes their keys too.
+the daily cap. Its reply holds only the notification `message` and a count, built from what was
+just said: never the note, date, person or place of an item already on the list, nor a vendor's
+location. `--for` requires `--scope add`. Revoking the person's invite revokes their keys too.
 
 ```bash
 node functions/admin.mjs --project <id> token "Sam phone" --scope add --lists shopping,todo --for Sam
@@ -63,6 +65,7 @@ A relay that serves several agents with one token (a family assistant, for examp
 
 - `POST /items` with `{ "list", "title", "note"?, "due"?, "who"?, "vendor"? }` (`vendor` is a vendor id from `GET /vendors`) or `{ "items": [ … ] }` (at most 30).
   Adding something already open changes nothing; adding something finished re-opens it. `add` scope.
+  Each agent token may add at most 500 items a day this way (429 after that).
 - `PATCH /items/{id}` with any of `{ "done": true|false, "note", "due", "who", "vendor" }`. `check` scope for `done` alone, `write` for anything else.
 - `DELETE /items/{id}`. `write` scope.
 - `POST /capture` with `{ "text" }` or `{ "audio": <base64>, "mime": "audio/m4a" }`, optional
@@ -73,7 +76,7 @@ A relay that serves several agents with one token (a family assistant, for examp
   `place_kind` and no `vendor_name` is one the phone asks about. With `commit`, a business the
   speaker named that is not on file becomes a vendor record (the usual one for its kind when there
   is none) for a family member or a person's key; an agent's capture only links vendors on file. The
-  reply then adds the reply adds `message`, one line for a notification:
+  reply then adds `message`, one line for a notification:
   `"Tote at Bolt Hardware → Shopping"`, ending `"Which pharmacy? Set it in the app."` when a kind of
   place had no vendor on file.
 - `GET /vendors` (`read` scope): `{ "vendors": [ { "id", "name", "location", "usual_for": ["dry cleaner"] } ] }`.
