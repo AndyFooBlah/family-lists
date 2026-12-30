@@ -2,7 +2,7 @@
 // Owner's tool for invites (people) and tokens (agents). Runs on the owner's
 // machine with Google application-default credentials; it is not deployed.
 //
-//   node functions/admin.mjs --project <id> invite Sam
+//   node functions/admin.mjs --project <id> invite Sam [--hours 24] [--max 3]
 //   node functions/admin.mjs --project <id> invites
 //   node functions/admin.mjs --project <id> revoke-invite Sam
 //   node functions/admin.mjs --project <id> token briefing --scope read --lists shopping,todo
@@ -32,7 +32,8 @@ const opt = (name, fallback) => {
 const projectId = opt('project', process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT);
 const scope = opt('scope', 'read');
 const lists = opt('lists', 'shopping').split(',').map((s) => s.trim()).filter(Boolean);
-const maxDevices = Number(opt('max', '6'));
+const maxDevices = Number(opt('max', '3'));
+const hours = Number(opt('hours', '24'));
 const vendorLocation = clean(opt('location', ''), 200);
 const vendorKinds = opt('kind', '').split(',').map((k) => clean(k, 40).toLowerCase()).filter(Boolean);
 const person = opt('for', '');
@@ -40,7 +41,7 @@ const site = opt('site', projectId ? `https://${projectId}.web.app` : '');
 const [cmd, name] = args;
 
 if (!projectId || !cmd) {
-  console.error('usage: admin.mjs --project <id> <invite|invites|revoke-invite|token|tokens|revoke-token|vendor|vendors|forget-vendor> [name] [--scope read|add|check|write] [--lists shopping,todo] [--max 6]');
+  console.error('usage: admin.mjs --project <id> <invite|invites|revoke-invite|token|tokens|revoke-token|vendor|vendors|forget-vendor> [name] [--scope read|add|check|write] [--lists shopping,todo] [--hours 24] [--max 3]');
   process.exit(2);
 }
 initializeApp({ projectId });
@@ -56,18 +57,21 @@ const newCode = () => Array.from({ length: 12 }, () => ALPHABET[randomInt(ALPHAB
 switch (cmd) {
   case 'invite': {
     needName();
+    if (!Number.isInteger(maxDevices) || maxDevices < 1 || maxDevices > 20) { console.error('--max must be a whole number from 1 to 20'); process.exit(2); }
+    if (!(hours > 0 && hours <= 720)) { console.error('--hours must be more than 0 and at most 720'); process.exit(2); }
     const code = newCode();
-    await db.collection('invites').doc(sha256(code)).set({ name, devices: [], maxDevices, revoked: false, createdAt: Date.now() });
+    const expiresAt = Date.now() + hours * 3600_000;
+    await db.collection('invites').doc(sha256(code)).set({ name, devices: [], maxDevices, revoked: false, createdAt: Date.now(), expiresAt });
     const pretty = code.match(/.{4}/g).join('-');
-    console.log(`Invite for ${name} (up to ${maxDevices} devices). Shown once:\n\n  code: ${pretty}\n  link: ${site}/#code=${code}\n`);
-    console.log('On the iPhone: open the link in Safari, Share, Add to Home Screen, open the new icon, and enter the code if asked.');
+    console.log(`Invite for ${name} (up to ${maxDevices} uses, until ${new Date(expiresAt).toLocaleString()}). Shown once:\n\n  code: ${pretty}\n  link: ${site}/#code=${code}\n`);
+    console.log('On the iPhone: open the link in Safari, Share, Add to Home Screen, open the new icon, and enter the code if asked. Safari and the icon each take one use.');
     break;
   }
   case 'invites': {
     const snap = await db.collection('invites').get();
     for (const d of snap.docs) {
       const v = d.data();
-      console.log(`${v.revoked ? 'REVOKED ' : ''}${v.name}: ${v.devices?.length || 0}/${v.maxDevices} devices, created ${when(v.createdAt)}, last used ${when(v.lastRedeemedAt)}`);
+      console.log(`${v.revoked ? 'REVOKED ' : ''}${v.name}: ${v.devices?.length || 0}/${v.maxDevices} devices, created ${when(v.createdAt)}, ${Date.now() < v.expiresAt ? `open until ${when(v.expiresAt)}` : 'closed to new devices'}, last used ${when(v.lastRedeemedAt)}`);
     }
     if (snap.empty) console.log('No invites.');
     break;

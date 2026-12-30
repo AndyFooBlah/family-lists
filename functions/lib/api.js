@@ -224,7 +224,9 @@ export function makeApi({ db, auth, now = () => Date.now(), captureFn = capture 
         const inv = snap.exists ? snap.data() : null;
         const devices = inv?.devices || [];
         if (!code || !inv || inv.revoked) { failures.count++; throw new HttpError(403, 'That code is not valid.'); }
-        if (devices.length >= (inv.maxDevices || 6)) throw new HttpError(403, 'That code has been used on too many devices. Ask for a new one.');
+        // A link left in a browser's history or an old message is no use later. No expiry on record means expired.
+        if (!(now() < inv.expiresAt)) throw new HttpError(403, 'That invite has expired. Ask for a new one.');
+        if (devices.length >= (inv.maxDevices || 1)) throw new HttpError(403, 'That invite has been used as many times as it allows. Ask for a new one.');
         tx.update(ref, { devices: [...devices, caller.uid], lastRedeemedAt: now() });
         return inv.name;
       });

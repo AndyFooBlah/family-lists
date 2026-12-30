@@ -19,7 +19,8 @@ one-tap chips, and it makes adding idempotent across phones and agents.
 
 ## Access
 
-- **People.** The owner makes an invite code per person (`admin.mjs invite Alex`). The phone signs
+- **People.** The owner makes an invite code per person (`admin.mjs invite Alex`), good for
+  24 hours and three devices unless told otherwise. The phone signs
   in anonymously with Firebase Auth and sends the code once; the server marks that device as family
   (a custom claim). The sign-in lives in the Home Screen app's storage and does not expire, so nobody
   logs in again. Firestore rules admit only devices with the claim and check every write's shape and

@@ -108,7 +108,10 @@ The command prints a code and a link, once. Send each person their link. On the 
 3. open the new icon (it signs in by itself, or asks for the code).
 
 The name on the invite is how the app records who added, checked off or changed each item, so
-use the name people go by. One invite works on up to six devices (`--max` changes that).
+use the name people go by. An invite takes new devices for 24 hours and
+up to three times (`--hours` and `--max` change that). On an iPhone, Safari and the Home Screen icon
+each count once. A device that has joined stays in after the invite closes; for a new phone, run
+`invite Sam` again.
 `node functions/admin.mjs --project <project-id> invites` lists invites, and `revoke-invite Sam`
 signs that person's devices out.
 

@@ -60,7 +60,7 @@ before(async () => {
   auth = getAuth();
   handle = makeApi({ db, auth, captureFn: async (...args) => { lastCapture = args; return structuredClone(proposals); } });
   await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
-  await db.collection('invites').doc(sha256('ABCDEFGH2345')).set({ name: 'Sam', devices: [], maxDevices: 2, revoked: false });
+  await db.collection('invites').doc(sha256('ABCDEFGH2345')).set({ name: 'Sam', devices: [], maxDevices: 2, revoked: false, expiresAt: Date.now() + 3600_000 });
 });
 
 test('no token, junk token, unknown route', { skip }, async () => {
@@ -85,6 +85,19 @@ test('a device joins with an invite code, once per device, within the device lim
   assert.equal((await call('POST', '/redeem', second.idToken, { code: 'ABCDEFGH2345' })).status, 200);
   const third = await anonymous();
   assert.equal((await call('POST', '/redeem', third.idToken, { code: 'ABCDEFGH2345' })).status, 403, 'device limit');
+
+  // Past its time, or with no time on record, an invite takes no new device; joined ones stay in.
+  for (const [code, expiry] of [['EXPIREDCODE2', { expiresAt: Date.now() - 1 }], ['NEVERSETCODE', {}]]) {
+    const ref = db.collection('invites').doc(sha256(code));
+    await ref.set({ name: 'Sam', devices: [], maxDevices: 2, revoked: false, ...expiry });
+    const late = await call('POST', '/redeem', third.idToken, { code });
+    assert.equal(late.status, 403);
+    assert.match(late.body.error, /expired/);
+    assert.deepEqual((await ref.get()).data().devices, []);
+    await ref.delete();
+  }
+  await db.collection('invites').doc(sha256('ABCDEFGH2345')).update({ expiresAt: Date.now() - 1 });
+  assert.equal((await call('GET', '/items', member)).status, 200, 'a joined device outlives its invite');
 });
 
 test('Firestore rules: guests are shut out, members can use items only', { skip }, async () => {
