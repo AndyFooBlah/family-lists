@@ -44,6 +44,8 @@ if (!projectId || !cmd) {
   console.error('usage: admin.mjs --project <id> <invite|invites|revoke-invite|token|tokens|revoke-token|vendor|vendors|forget-vendor> [name] [--scope read|add|check|write] [--lists shopping,todo] [--hours 24] [--max 3]');
   process.exit(2);
 }
+// The Auth API bills quota to a project; without this it uses whichever one gcloud was last set to.
+process.env.GOOGLE_CLOUD_QUOTA_PROJECT ||= projectId;
 initializeApp({ projectId });
 const db = getFirestore();
 const auth = getAuth();
@@ -80,20 +82,25 @@ switch (cmd) {
     needName();
     const snap = await db.collection('invites').where('name', '==', name).get();
     let devices = 0;
+    let stillIn = 0;
     for (const d of snap.docs) {
+      const failed = [];
       for (const uid of d.data().devices || []) {
-        // A failure here would leave the device signed in, so say so instead of hiding it.
+        let ok = true;
         for (const step of [() => auth.setCustomUserClaims(uid, null), () => auth.revokeRefreshTokens(uid), () => auth.deleteUser(uid)]) {
-          await step().catch((e) => { if (e?.code !== 'auth/user-not-found') console.error(`device ${uid}: ${e?.message || e}`); });
+          await step().catch((e) => { if (e?.code !== 'auth/user-not-found') { ok = false; console.error(`device ${uid}: ${e?.message || e}`); } });
         }
-        devices++;
+        if (ok) devices++; else failed.push(uid);
       }
-      await d.ref.update({ revoked: true, devices: [], revokedAt: Date.now() });
+      // A device that could not be signed out stays on record, so that running this again retries it.
+      stillIn += failed.length;
+      await d.ref.update({ revoked: true, devices: failed, revokedAt: Date.now() });
     }
     // The person's keys (their Shortcuts) go with the invite.
     const keys = await db.collection('tokens').where('person', '==', name).where('revoked', '==', false).get();
     for (const k of keys.docs) await k.ref.update({ revoked: true, revokedAt: Date.now() });
     console.log(`Revoked ${snap.size} invite(s), ${devices} device(s) and ${keys.size} key(s)${keys.size ? ` (${keys.docs.map((k) => `"${k.data().name}"`).join(', ')})` : ''} for ${name}. A signed-in device can keep working for up to one hour.`);
+    if (stillIn) { console.error(`FAILED: ${stillIn} device(s) are still signed in. Fix the error above and run this again.`); process.exitCode = 1; }
     break;
   }
   case 'token': {

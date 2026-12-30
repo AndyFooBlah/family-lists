@@ -19,7 +19,7 @@ a phone.
 
 It is a web app saved to the phone's home screen (tested on iPhone), backed by Firebase: Hosting,
 Firestore, one Cloud Function, and Gemini on Vertex AI for voice. Each household runs its own copy
-in its own Google Cloud project. It typically costs well under $1 a month.
+in its own Google Cloud project. It typically costs about $0.50 to $3 a month.
 
 ## Run your own
 
