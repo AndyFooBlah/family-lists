@@ -150,24 +150,24 @@ and the [Firebase pricing page](https://firebase.google.com/pricing) before rely
 
 | Part | What it does | Typical month |
 |---|---|---|
-| Gemini 3.5 Flash-Lite on Vertex AI | Turns each spoken or typed note into list items | $0.10 to $0.50 |
+| Gemini Helium on Vertex AI | Turns each spoken or typed note into list items | $0.50 to $2.50 |
 | Cloud Functions (Cloud Run) | The API | $0 (free allowance) |
 | Firestore | The lists | $0 (free allowance) |
 | Firestore backups and recovery | Seven days of history | under $0.01 |
 | Hosting | The page | $0 (free allowance) |
 | Artifact Registry | The API's container image (about 200 MB) | $0 to $0.10 |
 | Cloud Build | Builds the API on each deploy | $0 (free allowance) |
-| **Total** | | **about $0.10 to $1** |
+| **Total** | | **about $0.50 to $3** |
 
 The AI is the only part that grows with use. One capture sends about 1,350 tokens to the model (the
-instructions, your list of stores and about 100 tokens for five seconds of speech) and gets about 200
-back. At $0.30 per million input tokens and $2.50 per million output tokens (the Vertex AI prices
-billed to us in December 2026), that is about a tenth of a cent per capture. Ten captures a day
-come to about $0.30 a month.
+instructions, your list of stores and about 100 tokens for five seconds of speech) and gets about 400
+back, counting the model's brief thinking. At $1.50 per million input tokens and $7.50 per million
+output tokens (Vertex AI list prices for `gemini-helium` in December 2026), that is about half a cent
+per capture. Ten captures a day come to about $1.50 a month.
 
 Each person, each person's key and each agent key is capped at 200 captures a day, after which the
 API refuses until the next day. The cap exists so that a lost key or phone cannot run up a bill: one
-caller at the cap every day would cost about $5 a month. The cap is `CAPTURE_PER_DAY` in
+caller at the cap every day would cost about $30 a month. The cap is `CAPTURE_PER_DAY` in
 `functions/lib/api.js`.
 
 The free allowances belong to the Google Cloud billing account, so if you run other projects on the

@@ -4,11 +4,12 @@
 
 import { LIMITS, LISTS, clean, keyOf, validDue, naiveSplit, kindKey, usualVendor } from './core.js';
 
-// Flash-Lite since 2026-12-11: about 1 s a call against 3.5 s for 3.8 Flash, with the
-// same answers on the test phrases. Verified that day against the Gemini
-// and Vertex model docs: stable, no shutdown date, global endpoint, structured output,
-// audio including audio/m4a (what iPhones record), audio/mp4 and audio/webm.
-export const MODEL = process.env.CAPTURE_MODEL || 'gemini-3.5-flash-lite';
+// gemini-helium (Gemini 4, cheap tier) since 2026-12-29, replacing gemini-3.5-flash-lite
+// (owner: no Gemini 2.x/3.x outside deliberate tests). Verified live on Vertex AI,
+// location global, with structured output and audio. Gemini 4 defaults to HIGH
+// thinking, which is slow for a phone; THINKING_LEVEL keeps a capture near the old speed.
+export const MODEL = process.env.CAPTURE_MODEL || 'gemini-helium';
+export const THINKING_LEVEL = process.env.CAPTURE_THINKING || 'LOW';
 export const AUDIO_TYPES = ['audio/m4a', 'audio/webm', 'audio/wav', 'audio/mp3', 'audio/mpeg', 'audio/aac', 'audio/ogg'];
 export const MAX_AUDIO_BYTES = 4 * 1024 * 1024; // about four minutes of phone audio
 
@@ -151,6 +152,7 @@ async function callModel(input, today, defaultList, ctx = {}) {
       responseSchema: SCHEMA,
       temperature: 0.2,
       maxOutputTokens: 4096,
+      thinkingConfig: { thinkingLevel: THINKING_LEVEL },
     },
   });
   return JSON.parse(res.text);
